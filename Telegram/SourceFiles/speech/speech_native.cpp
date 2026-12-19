@@ -155,7 +155,8 @@ RecognitionSession::RecognitionSession(
 		codes.constData(),
 		nullptr,
 		nullptr,
-		Beam());
+		Beam(),
+		0);
 }
 
 RecognitionSession::~RecognitionSession() {
