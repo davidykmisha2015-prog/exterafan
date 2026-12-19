@@ -9,7 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/const_string.h"
 
-constexpr auto AppNameF = "Forkgram Desktop"_cs;
+constexpr auto AppNameF = "exterafan"_cs;
 
 #define TDESKTOP_REQUESTED_ALPHA_VERSION (0ULL)
 
@@ -22,7 +22,7 @@ constexpr auto AppNameF = "Forkgram Desktop"_cs;
 // used in Updater.cpp and Setup.iss for Windows
 constexpr auto AppId = "{53F49750-6209-4FBF-9CA8-7A333C87D1ED}"_cs;
 constexpr auto AppNameOld = "Telegram Win (Unofficial)"_cs;
-constexpr auto AppName = "Telegram Desktop"_cs;
+constexpr auto AppName = "exterafan"_cs;
 constexpr auto AppFile = "Telegram"_cs;
 constexpr auto AppVersion = 7005003;
 constexpr auto AppVersionStr = "7.5.3";

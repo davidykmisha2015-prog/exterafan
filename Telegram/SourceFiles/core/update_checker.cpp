@@ -2364,9 +2364,9 @@ void UpdateApplication() {
 			return "https://itunes.apple.com/ae/app/telegram-desktop/id946399090";
 #else // OS_WIN_STORE || OS_MAC_STORE
 			if (KSandbox::isFlatpak()) {
-				return "https://flathub.org/apps/details/io.github.forkgram.tdesktop";
+				return "https://github.com/exterafan/tdesktop";
 			} else if (KSandbox::isSnap()) {
-				return "https://snapcraft.io/forkgram";
+				return "https://github.com/exterafan/tdesktop";
 			}
 			return "https://desktop.telegram.org";
 #endif // OS_WIN_STORE || OS_MAC_STORE

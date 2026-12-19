@@ -52,7 +52,7 @@ struct StoredCredential {
 
 // Only the name shown in Keychain Access, lookup goes by the metadata.
 [[nodiscard]] NSString *ItemLabel(const Credential &credential) {
-	auto result = u"Forkgram Desktop Passkey"_q;
+	auto result = u"exterafan Passkey"_q;
 	if (!credential.name.isEmpty()) {
 		result += u" — "_q + credential.name;
 	}

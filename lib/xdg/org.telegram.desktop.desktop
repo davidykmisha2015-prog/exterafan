@@ -1,11 +1,11 @@
 [Desktop Entry]
-Name=Forkgram
-Comment=Enhanced twist on Telegram
-TryExec=Forkgram
-Exec=Forkgram -- %U
-Icon=io.github.forkgram.tdesktop
+Name=exterafan
+Comment=Unofficial Telegram Desktop fork
+TryExec=exterafan
+Exec=exterafan -- %U
+Icon=io.github.exterafan.tdesktop
 Terminal=false
-StartupWMClass=ForkgramDesktop
+StartupWMClass=exterafanDesktop
 Type=Application
 Categories=Chat;Network;InstantMessaging;Qt;
 MimeType=x-scheme-handler/tg;x-scheme-handler/tonsite;x-scheme-handler/ton;
@@ -17,6 +17,6 @@ X-GNOME-UsesNotifications=true
 X-GNOME-SingleWindow=true
 
 [Desktop Action quit]
-Exec=Forkgram -quit
-Name=Quit Forkgram
+Exec=exterafan -quit
+Name=Quit exterafan
 Icon=application-exit

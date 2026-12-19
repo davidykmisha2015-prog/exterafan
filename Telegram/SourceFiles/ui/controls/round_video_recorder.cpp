@@ -863,7 +863,7 @@ void RoundVideoRecorder::Private::initCircularTextAdd() {
 	auto font = QFont(st::roundVideoFont);
 	font.setPixelSize(kCircularTextPixelSize);
 	const auto image = CircularTextImage(
-		u"Telegram"_q.toUpper(),
+		u"EXTERAFAN"_q,
 		kSide,
 		kSide,
 		kCircularTextRadius,

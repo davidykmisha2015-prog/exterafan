@@ -504,7 +504,7 @@ void InstallLauncher() {
 	const auto icon = appIcons + ApplicationIconName() + u".png"_q;
 	QFile::remove(icon);
 	QFile::remove(icons + u"telegram.png"_q);
-	if (QFile::copy(u":/gui/art/forkgram/logo_256_no_margin.png"_q, icon)) {
+	if (QFile::copy(u":/gui/art/exterafan/logo_256_no_margin.png"_q, icon)) {
 		DEBUG_LOG(("App Info: Icon copied to '%1'").arg(icon));
 	}
 
@@ -792,11 +792,11 @@ void start() {
 		}
 
 		if (!Core::UpdaterDisabled()) {
-			return u"io.github.forkgram.tdesktop._%1"_q.arg(
+			return u"io.github.exterafan.tdesktop._%1"_q.arg(
 				Core::Launcher::Instance().instanceHash().constData());
 		}
 
-		return u"io.github.forkgram.tdesktop"_q;
+		return u"io.github.exterafan.tdesktop"_q;
 	}());
 
 	LOG(("App ID: %1").arg(QGuiApplication::desktopFileName()));

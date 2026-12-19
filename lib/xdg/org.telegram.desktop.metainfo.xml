@@ -1,53 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <component type="desktop">
-    <id>io.github.forkgram.tdesktop</id>
+    <id>io.github.exterafan.tdesktop</id>
     <metadata_license>CC0-1.0</metadata_license>
     <project_license>GPL-3.0</project_license>
-    <name>Forkgram</name>
-    <summary>Enhanced twist on Telegram</summary>
+    <name>exterafan</name>
+    <summary>Unofficial Telegram Desktop fork</summary>
     <description>
-        <p>Unofficial Telegram client based on Telegram Desktop with a focus on practical improvements and a faster release cycle.</p>
-        <p>Refined Interface: Enjoy square contact avatars, a square tray icon, and the option to see a user's last seen time directly in the dialog list.</p>
-        <p>Enhanced Navigation: Jump instantly to the first unread message with a dedicated button. Keep important windows on top with an "Always on top" toggle.</p>
-        <p>Master Your Media: Swap images in albums you've already sent or group multiple photos into one album without re-uploading.</p>
+        <p>exterafan is an unofficial community fork of Telegram Desktop, based on Forkgram Desktop and Telegram Desktop (GPL-3.0).</p>
+        <p>It keeps the familiar Telegram Desktop interface and the useful additions from Forkgram Desktop, with its own exterafan branding.</p>
     </description>
     <categories>
         <category>Network</category>
         <category>InstantMessaging</category>
     </categories>
-    <developer id="io.github.forkgram"><name>23rd</name></developer>
-    <url type="homepage">https://forkgram.github.io/tdesktop/</url>
+    <developer id="io.github.exterafan"><name>exterafan</name></developer>
+    <url type="homepage">https://github.com/exterafan/tdesktop</url>
     <url type="faq">https://telegram.org/faq</url>
-    <url type="bugtracker">https://github.com/forkgram/tdesktop/issues</url>
+    <url type="bugtracker">https://github.com/exterafan/tdesktop/issues</url>
     <url type="translate">https://translations.telegram.org/</url>
-    <url type="vcs-browser">https://github.com/forkgram/tdesktop</url>
-    <url type="contribute">https://github.com/forkgram/tdesktop/blob/dev/.github/CONTRIBUTING.md</url>
+    <url type="vcs-browser">https://github.com/exterafan/tdesktop</url>
+    <url type="contribute">https://github.com/exterafan/tdesktop/blob/dev/.github/CONTRIBUTING.md</url>
     <branding>
-        <color type="primary" scheme_preference="light">#c1b8e5</color>
-        <color type="primary" scheme_preference="dark">#5b586e</color>
+        <color type="primary" scheme_preference="light">#321eff</color>
+        <color type="primary" scheme_preference="dark">#7a6bff</color>
     </branding>
-    <screenshots>
-      <screenshot type="default">
-        <image>https://raw.githubusercontent.com/forkgram/tdesktop/dev/docs/assets/frk/intro.png</image>
-        <caption>Introduction screen</caption>
-      </screenshot>
-      <screenshot>
-        <image>https://raw.githubusercontent.com/forkgram/tdesktop/dev/docs/assets/frk/dialogs.png</image>
-        <caption>User's last seen time directly in the dialog list</caption>
-      </screenshot>
-      <screenshot>
-        <image>https://raw.githubusercontent.com/forkgram/tdesktop/dev/docs/assets/frk/history.png</image>
-        <caption>Original date/time of forwarded messages directly in header of messages</caption>
-      </screenshot>
-      <screenshot>
-        <image>https://raw.githubusercontent.com/forkgram/tdesktop/dev/docs/assets/frk/menu.png</image>
-        <caption>Additional button to jump directly to the first message of a dialog via context menu</caption>
-      </screenshot>
-    </screenshots>
     <keywords>
         <keyword>tg</keyword>
         <keyword>telegram</keyword>
-        <keyword>forkgram</keyword>
+        <keyword>exterafan</keyword>
         <keyword>tdesktop</keyword>
         <keyword>messaging</keyword>
         <keyword>messenger</keyword>
@@ -96,10 +76,10 @@
         <content_attribute id="money-gambling">none</content_attribute>
         <content_attribute id="money-advertising">moderate</content_attribute>
     </content_rating>
-    <launchable type="desktop-id">io.github.forkgram.tdesktop.desktop</launchable>
+    <launchable type="desktop-id">io.github.exterafan.tdesktop.desktop</launchable>
     <provides>
-        <binary>Forkgram</binary>
-        <dbus type="session">io.github.forkgram.tdesktop</dbus>
+        <binary>exterafan</binary>
+        <dbus type="session">io.github.exterafan.tdesktop</dbus>
         <mediatype>x-scheme-handler/tg</mediatype>
         <mediatype>x-scheme-handler/tonsite</mediatype>
         <mediatype>x-scheme-handler/ton</mediatype>

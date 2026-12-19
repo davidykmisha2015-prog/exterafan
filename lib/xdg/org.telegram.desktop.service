@@ -1,3 +1,3 @@
 [D-BUS Service]
-Name=io.github.forkgram.tdesktop
-Exec=@CMAKE_INSTALL_FULL_BINDIR@/Forkgram
+Name=io.github.exterafan.tdesktop
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/exterafan

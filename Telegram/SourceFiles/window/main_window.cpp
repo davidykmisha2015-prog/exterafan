@@ -96,7 +96,7 @@ const QImage &LogoSquareNoMargin() {
 
 const QImage &LogoForkgramNoMargin() {
 	static const auto result =
-		QImage(u":/gui/art/forkgram/logo_256_no_margin.png"_q);
+		QImage(u":/gui/art/exterafan/logo_256_no_margin.png"_q);
 	return result;
 }
 
@@ -1043,7 +1043,7 @@ void MainWindow::updateTitle() {
 	const auto key = session ? session->activeChatCurrent() : Dialogs::Key();
 	const auto thread = key ? key.thread() : nullptr;
 	if (!thread || settings.hideChatName) {
-		const auto title = user.isEmpty() ? u"Telegram"_q : user;
+		const auto title = user.isEmpty() ? u"exterafan"_q : user;
 		setDialogTitle(title + added + suffix, thread);
 		return;
 	}
