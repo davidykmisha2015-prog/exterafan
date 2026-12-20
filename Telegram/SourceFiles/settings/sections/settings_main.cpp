@@ -468,7 +468,7 @@ void BuildSectionButtons(SectionBuilder &builder) {
 		.title = tr::lng_settings_section_fork(),
 		.targetSection = ForkId(),
 		.icon = { &st::menuIconForkSettings },
-		.keywords = { u"fork"_q },
+		.keywords = { u"exterafan"_q, u"fork"_q },
 	});
 
 	builder.addButton({
