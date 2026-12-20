@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/storage_account.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/effects/slide_animation.h"
+#include "ui/painter.h"
 #include "ui/widgets/labels.h"
 #include "ui/wrap/fade_wrap.h"
 #include "ui/ui_utility.h"
@@ -429,7 +430,7 @@ void Step::prepareCoverMask() {
 	Assert(maskIntsPerLineAdded >= 0);
 	auto realHeight = static_cast<float64>(maskHeight - 1);
 	for (auto y = 0; y != maskHeight; ++y) {
-		auto color = anim::color(QColor(83, 61, 133), QColor(61, 44, 95), y / realHeight);
+		auto color = anim::color(QColor(22, 92, 58), QColor(12, 50, 34), y / realHeight);
 		auto colorInt = anim::getPremultiplied(color);
 		for (auto x = 0; x != maskWidth; ++x) {
 			*maskInts++ = colorInt;
@@ -474,16 +475,21 @@ void Step::paintCover(QPainter &p, int top) {
 	st::introCoverLeft.paint(p, left, coverHeight - st::introCoverLeft.height(), width(), cOver);
 	st::introCoverRight.paint(p, width() - right - st::introCoverRight.width(), coverHeight - st::introCoverRight.height(), width(), cOver);
 
-	auto planeLeft = (width() - st::introCoverIcon.width()) / 2 - st::introCoverIconLeft;
-	auto planeTop = top + st::introCoverIconTop;
-	if (top < 0 && !_hasCover) {
-		const auto ratio = float64(st::introPlaneWidth / st::introPlaneHeight);
-		auto deltaLeft = -int(base::SafeRound(ratio * top));
-//		auto deltaTop = top;
-		planeLeft += deltaLeft;
-	//	planeTop += top;
-	}
-	st::introCoverIcon.paint(p, planeLeft, planeTop, width());
+	static const auto logo = QImage(
+		u":/gui/art/exterafan/logo_256_no_margin.png"_q);
+	const auto logoSize = (st::introCoverHeight * 56) / 100;
+	const auto logoLeft = (width() - logoSize) / 2;
+	const auto logoTop = top + (st::introCoverHeight - logoSize) / 2;
+	const auto shadowPad = std::max(1, logoSize / 56);
+	auto hq = PainterHighQualityEnabler(p);
+	p.setPen(Qt::NoPen);
+	p.setBrush(QColor(0, 0, 0, 56));
+	p.drawEllipse(QRect(
+		logoLeft - shadowPad,
+		logoTop + shadowPad,
+		logoSize + 2 * shadowPad,
+		logoSize + 2 * shadowPad));
+	p.drawImage(QRect(logoLeft, logoTop, logoSize, logoSize), logo);
 }
 
 int Step::contentLeft() const {

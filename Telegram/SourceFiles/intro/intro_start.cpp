@@ -21,8 +21,8 @@ StartWidget::StartWidget(
 	not_null<Data*> data)
 : Step(parent, account, data, true) {
 	setMouseTracking(true);
-	setTitleText(rpl::single(qsl("exterafan")));
-	setDescriptionText(rpl::single(qsl("Unofficial client based on Telegram Desktop.")));
+	setTitleText(rpl::single(u"exterafan"_q));
+	setDescriptionText(rpl::single(u"Unofficial Telegram client for fun"_q));
 	show();
 }
 
