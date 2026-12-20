@@ -35,12 +35,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/ui_utility.h"
 #include "webview/webview_common.h"
 #include "window/themes/window_theme_editor.h"
+#include "window/themes/window_theme_kde.h"
 #include "window/themes/window_theme_preview.h"
 #include "window/themes/window_themes_chat.h"
 #include "window/themes/window_themes_embedded.h"
 #include "window/window_controller.h"
 
 #include <QtCore/QBuffer>
+#include <QtCore/QDateTime>
+#include <QtCore/QFileInfo>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QFileSystemWatcher>
@@ -628,7 +631,13 @@ void ChatBackground::start() {
 			&QGuiApplication::paletteChanged
 		)
 	) | rpl::on_next([=] {
-		const auto &settings = Core::App().settings();
+		auto &settings = Core::App().settings();
+#if !defined Q_OS_WIN && !defined Q_OS_MAC
+		if (settings.fork().useKdeTheme() && !editingTheme()) {
+			ApplyKdeTheme();
+			return;
+		}
+#endif // !Q_OS_WIN && !Q_OS_MAC
 		if (!settings.systemAccentColorEnabled()
 			|| _themeObject.cloud.id
 			|| editingTheme()) {
@@ -641,6 +650,49 @@ void ChatBackground::start() {
 		ApplyDefaultWithPath(path);
 		KeepApplied();
 	}, _lifetime);
+
+#if !defined Q_OS_WIN && !defined Q_OS_MAC
+	const auto kdePath = KdeGlobalsPath();
+	const auto kdeDir = QFileInfo(kdePath).absolutePath();
+	auto watchPaths = QStringList();
+	if (QFileInfo::exists(kdeDir)) {
+		watchPaths.push_back(kdeDir);
+	}
+	if (QFileInfo::exists(kdePath)) {
+		watchPaths.push_back(kdePath);
+	}
+	if (!watchPaths.isEmpty()) {
+		_kdeWatcher = std::make_unique<QFileSystemWatcher>(watchPaths);
+		const auto lastModified = std::make_shared<QDateTime>(
+			QFileInfo(kdePath).lastModified());
+		const auto onKdeChanged = [=, watcher = _kdeWatcher.get()] {
+			if (QFileInfo::exists(kdePath)
+				&& !watcher->files().contains(kdePath)) {
+				watcher->addPath(kdePath);
+			}
+			const auto current = QFileInfo(kdePath).lastModified();
+			if (*lastModified == current) {
+				return;
+			}
+			*lastModified = current;
+			if (Core::App().settings().fork().useKdeTheme()
+				&& !editingTheme()) {
+				ApplyKdeTheme();
+			}
+		};
+		QObject::connect(
+			_kdeWatcher.get(),
+			&QFileSystemWatcher::fileChanged,
+			[=](const QString &) { onKdeChanged(); });
+		QObject::connect(
+			_kdeWatcher.get(),
+			&QFileSystemWatcher::directoryChanged,
+			[=](const QString &) { onKdeChanged(); });
+	}
+	if (Core::App().settings().fork().useKdeTheme() && !editingTheme()) {
+		ApplyKdeTheme();
+	}
+#endif // !Q_OS_WIN && !Q_OS_MAC
 }
 
 void ChatBackground::refreshThemeWatcher() {
@@ -1425,6 +1477,13 @@ void KeepApplied() {
 		return;
 	}
 	const auto saved = std::move(GlobalApplying.data);
+#if !defined Q_OS_WIN && !defined Q_OS_MAC
+	if (Core::App().settings().fork().useKdeTheme()
+		&& saved.object.pathAbsolute != KdeThemePath()) {
+		Core::App().settings().fork().setUseKdeTheme(false);
+		Core::App().saveSettingsDelayed();
+	}
+#endif // !Q_OS_WIN && !Q_OS_MAC
 	Local::writeTheme(saved);
 	ClearApplying();
 	Background()->keepApplied(saved.object, true);

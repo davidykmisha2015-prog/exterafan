@@ -288,6 +288,9 @@ private:
 	bool _themeTile = false;
 	std::optional<Data::CloudTheme> _editingTheme;
 	std::unique_ptr<QFileSystemWatcher> _themeWatcher;
+#if !defined Q_OS_WIN && !defined Q_OS_MAC
+	std::unique_ptr<QFileSystemWatcher> _kdeWatcher;
+#endif // !Q_OS_WIN && !Q_OS_MAC
 
 	Data::WallPaper _paperForRevert
 		= Data::details::UninitializedWallPaper();

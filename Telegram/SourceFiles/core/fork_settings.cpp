@@ -28,7 +28,7 @@ QByteArray ForkSettings::serialize() const {
 		+ Serialize::stringSize(_uriScheme)
 		+ Serialize::stringSize(_searchEngineUrl)
 		+ sizeof(qint32) * 13
-		+ sizeof(qint32) * 2
+		+ sizeof(qint32) * 3
 		+ Serialize::stringSize(_botsPlatforms);
 
 	auto result = QByteArray();
@@ -62,6 +62,7 @@ QByteArray ForkSettings::serialize() const {
 			<< _botsPlatforms
 			<< qint32(_archivedStoriesAreHidden ? 1 : 0)
 			<< qint32(_hideFromBlockedUsers ? 1 : 0)
+			<< qint32(_useKdeTheme ? 1 : 0)
 			;
 	}
 	return result;
@@ -99,6 +100,7 @@ void ForkSettings::addFromSerialized(const QByteArray &serialized) {
 	qint32 additionalButtonsWebBot = _additionalButtonsWebBot;
 	qint32 archivedStoriesAreHidden = _archivedStoriesAreHidden;
 	qint32 hideFromBlockedUsers = _hideFromBlockedUsers;
+	qint32 useKdeTheme = _useKdeTheme;
 	QString botsPlatforms = _botsPlatforms;
 
 	if (!stream.atEnd()) {
@@ -150,6 +152,9 @@ void ForkSettings::addFromSerialized(const QByteArray &serialized) {
 	if (!stream.atEnd()) {
 		stream >> hideFromBlockedUsers;
 	}
+	if (!stream.atEnd()) {
+		stream >> useKdeTheme;
+	}
 	if (stream.status() != QDataStream::Ok) {
 		LOG(("App Error: "
 			"Bad data for Core::ForkSettings::constructFromSerialized()"));
@@ -181,6 +186,7 @@ void ForkSettings::addFromSerialized(const QByteArray &serialized) {
 	_additionalButtonsWebBot = (additionalButtonsWebBot == 1);
 	_archivedStoriesAreHidden = (archivedStoriesAreHidden == 1);
 	setHideFromBlockedUsers(hideFromBlockedUsers == 1);
+	_useKdeTheme = (useKdeTheme == 1);
 	_botsPlatforms = std::move(botsPlatforms);
 }
 
@@ -206,6 +212,7 @@ void ForkSettings::resetOnLastLogout() {
 	_additionalButtonsWebBot = false;
 	_archivedStoriesAreHidden = false;
 	setHideFromBlockedUsers(false);
+	_useKdeTheme = false;
 	_botsPlatforms = QString();
 }
 
@@ -278,6 +285,13 @@ void ForkSettings::setArchivedStoriesAreHidden(bool newValue) {
 void ForkSettings::setHideFromBlockedUsers(bool newValue) {
 	StaticHideFromBlockedUsers = newValue;
 	_hideFromBlockedUsers = newValue;
+}
+
+[[nodiscard]] bool ForkSettings::useKdeTheme() const {
+	return _useKdeTheme;
+}
+void ForkSettings::setUseKdeTheme(bool newValue) {
+	_useKdeTheme = newValue;
 }
 
 } // namespace Core

@@ -66,6 +66,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/vertical_list.h"
 #include "window/themes/window_theme.h"
 #include "window/themes/window_theme_editor_box.h"
+#include "window/themes/window_theme_kde.h"
 #include "window/themes/window_themes_cloud_list.h"
 #include "window/themes/window_themes_embedded.h"
 #include "window/window_adaptive.h"
@@ -2196,6 +2197,56 @@ void SetupThemeSettings(
 			});
 		}
 	}
+
+#if !defined Q_OS_WIN && !defined Q_OS_MAC
+	const auto kdeState = container->lifetime().make_state<
+		rpl::variable<bool>
+	>(settings->fork().useKdeTheme());
+	const auto kdeToggle = AddButtonWithIcon(
+		container,
+		rpl::single(u"KDE theme"_q),
+		st::settingsButton,
+		{ &st::menuIconPalette });
+	kdeToggle->toggleOn(kdeState->value());
+	kdeToggle->toggledValue(
+	) | rpl::filter([=](bool toggled) {
+		return (toggled != settings->fork().useKdeTheme());
+	}) | rpl::on_next([=](bool toggled) {
+		if (Window::Theme::Background()->editingTheme()) {
+			kdeState->force_assign(settings->fork().useKdeTheme());
+			controller->show(Ui::MakeInformBox(
+				tr::lng_theme_editor_cant_change_theme()));
+			return;
+		}
+		settings->fork().setUseKdeTheme(toggled);
+		Core::App().saveSettingsDelayed();
+		if (toggled) {
+			if (!Window::Theme::ApplyKdeTheme(true)) {
+				settings->fork().setUseKdeTheme(false);
+				kdeState->force_assign(false);
+				Core::App().saveSettingsDelayed();
+			}
+		} else {
+			Window::Theme::DisableKdeTheme();
+		}
+	}, kdeToggle->lifetime());
+	Window::Theme::Background()->updates(
+	) | rpl::filter([](const Window::Theme::BackgroundUpdate &update) {
+		return (update.type
+			== Window::Theme::BackgroundUpdate::Type::ApplyingTheme);
+	}) | rpl::on_next([=] {
+		kdeState->force_assign(settings->fork().useKdeTheme());
+	}, kdeToggle->lifetime());
+	if (highlights) {
+		highlights->push_back({
+			u"chat/kde-theme"_q,
+			{
+				.widget = kdeToggle.get(),
+				.args = { .rippleShape = true },
+			},
+		});
+	}
+#endif // !Q_OS_WIN && !Q_OS_MAC
 
 	const auto family = container->lifetime().make_state<
 		rpl::variable<QString>
