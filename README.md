@@ -16,7 +16,6 @@
 ## Features
 
 - **KDE Plasma theme sync** — toggle **KDE theme** in *Settings → Chat Settings* to automatically read your active KDE color scheme (`~/.config/kdeglobals` and `color-schemes/*.colors`, including custom Plasma 6 accent colors) and live-update the entire client palette whenever you change themes in System Settings.
-- **Vector SVG exterafan badges** — crisp emerald-green SVG **exterafan** logo displayed next to nicknames (profiles, chat list, chat headers, and group messages) for your own account, anyone mentioning `exterafan` in their Bio, or Telegram user IDs listed in `tdata/exterafan_badges.txt` / a remote JSON URL in `tdata/exterafan_badges_url.txt` (toggleable in *Settings → exterafan settings*, enabled by default).
 - **Per-chat local desktop notifications** — right-click any user, group, or channel and choose **Send desktop notifications** to receive native OS notifications (Linux `org.freedesktop.Notifications`, Windows, and macOS) on this PC even if the chat is muted in Telegram (nothing enabled by default).
 - **Fresh exterafan branding** — custom emerald-green origami icon across Linux desktop menus, docks, tray, window icons, and a matching green login screen.
 - **Dedicated `exterafan settings` section** — all Forkgram power-user tweaks (square avatars, custom URI scheme, link replacements, media helpers, etc.) available under *Settings → exterafan settings*.
