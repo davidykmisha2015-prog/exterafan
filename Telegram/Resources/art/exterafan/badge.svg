@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="16%" y1="12%" x2="84%" y2="88%">
+      <stop offset="0%" stop-color="#3ed874"/>
+      <stop offset="52%" stop-color="#27a65c"/>
+      <stop offset="100%" stop-color="#14593a"/>
+    </linearGradient>
+    <linearGradient id="foldMid" x1="25%" y1="30%" x2="75%" y2="90%">
+      <stop offset="0%" stop-color="#b2ead4"/>
+      <stop offset="100%" stop-color="#7fd2b3"/>
+    </linearGradient>
+    <linearGradient id="foldRight" x1="30%" y1="20%" x2="75%" y2="90%">
+      <stop offset="0%" stop-color="#d8f7ea"/>
+      <stop offset="100%" stop-color="#c3f0dd"/>
+    </linearGradient>
+    <linearGradient id="foldDark" x1="20%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#129d6d"/>
+      <stop offset="100%" stop-color="#1cc089"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="128" cy="128" r="128" fill="url(#bg)"/>
+
+  <path
+    d="M 192.5 57.5
+       C 201.5 54.0 209.0 61.5 206.0 71.0
+       L 173.5 196.5
+       C 170.8 206.8 159.2 210.8 150.8 204.2
+       L 119.0 179.0
+       L 94.0 198.4
+       C 89.2 202.1 82.8 199.3 81.8 193.5
+       L 72.5 148.5
+       L 37.5 134.8
+       C 27.8 131.0 28.0 117.2 37.8 113.5
+       Z"
+    fill="#ffffff"/>
+
+  <path
+    d="M 176.5 82.0
+       L 72.5 148.5
+       L 81.8 193.5
+       C 82.8 199.3 88.2 201.6 92.2 199.4
+       L 97.5 161.5
+       Z"
+    fill="url(#foldMid)"/>
+
+  <path
+    d="M 41.0 135.8
+       L 72.5 148.5
+       L 176.5 82.0
+       C 128.0 116.0 82.0 137.0 41.0 135.8
+       Z"
+    fill="#dff8ee"/>
+
+  <path
+    d="M 176.5 82.0
+       L 97.5 161.5
+       L 150.8 204.2
+       C 141.0 182.0 134.0 144.0 176.5 82.0
+       Z"
+    fill="url(#foldRight)"/>
+
+  <path
+    d="M 97.5 161.5
+       L 89.8 199.8
+       C 91.4 199.9 92.9 199.3 94.0 198.4
+       L 119.0 179.0
+       Z"
+    fill="url(#foldDark)"/>
+</svg>

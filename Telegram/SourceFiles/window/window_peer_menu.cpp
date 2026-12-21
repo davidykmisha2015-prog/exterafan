@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/edit_todo_list_box.h"
 #include "boxes/max_invite_box.h"
 #include "boxes/moderate_messages_box.h"
+#include "core/exterafan_kde_notify.h"
 #include "boxes/pin_messages_box.h"
 #include "boxes/premium_limits_box.h"
 #include "boxes/premium_preview_box.h"
@@ -344,6 +345,7 @@ private:
 	void addHidePromotion();
 	void addTogglePin();
 	void addToggleMuteSubmenu(bool addSeparator);
+	void addToggleKdeNotify();
 	void addSupportInfo();
 	void addInfo();
 	void addPostStory();
@@ -629,6 +631,26 @@ void Filler::addTogglePin() {
 		(entry->isPinnedDialog(filterId)
 			? &st::menuIconUnpin
 			: &st::menuIconPin));
+}
+
+void Filler::addToggleKdeNotify() {
+	if (!_peer || _peer->isSelf()) {
+		return;
+	}
+	const auto peer = _peer;
+	const auto controller = _controller;
+	const auto enabled = Core::IsKdeNotifyEnabled(peer);
+	_addAction(
+		enabled
+			? u"Disable desktop notifications"_q
+			: u"Send desktop notifications"_q,
+		[=] {
+			const auto now = Core::ToggleKdeNotify(peer);
+			controller->showToast(now
+				? u"Desktop notifications enabled for %1"_q.arg(peer->name())
+				: u"Desktop notifications disabled for %1"_q.arg(peer->name()));
+		},
+		enabled ? &st::menuIconMute : &st::menuIconUnmute);
 }
 
 void Filler::addToggleMuteSubmenu(bool addSeparator) {
@@ -2017,6 +2039,7 @@ void Filler::fillContextMenuActions() {
 		addInfo();
 	}
 	addToggleMuteSubmenu(false);
+	addToggleKdeNotify();
 	addToggleUnreadMark();
 	addToggleTopicClosed();
 	addToggleFolder();
@@ -2049,6 +2072,7 @@ void Filler::fillSearchResultMenuActions() {
 
 void Filler::fillHistoryActions() {
 	addToggleMuteSubmenu(true);
+	addToggleKdeNotify();
 	addCreateTopic();
 	addInfo();
 	addViewAsTopics();
@@ -2076,6 +2100,7 @@ void Filler::fillHistoryActions() {
 
 void Filler::fillProfileActions() {
 	addTTLSubmenu(true);
+	addToggleKdeNotify();
 	addSupportInfo();
 	addNewContact();
 	addShareContact();
@@ -4531,6 +4556,21 @@ void FillSenderUserpicMenu(
 	addAction(showHistoryText, [=] {
 		controller->showPeerHistory(peer, Window::SectionShow::Way::Forward);
 	}, channel ? &st::menuIconChannel : &st::menuIconChatBubble);
+
+	if (!peer->isSelf()) {
+		const auto enabled = Core::IsKdeNotifyEnabled(peer);
+		addAction(
+			enabled
+				? u"Disable desktop notifications"_q
+				: u"Send desktop notifications"_q,
+			[=] {
+				const auto now = Core::ToggleKdeNotify(peer);
+				controller->showToast(now
+					? u"Desktop notifications enabled for %1"_q.arg(peer->name())
+					: u"Desktop notifications disabled for %1"_q.arg(peer->name()));
+			},
+			enabled ? &st::menuIconMute : &st::menuIconUnmute);
+	}
 
 	const auto username = peer->username();
 	const auto mention = !username.isEmpty() || peer->isUser();

@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/share_box.h"
 #include "core/application.h"
 #include "core/click_handler_types.h" // ClickHandlerContext
+#include "core/exterafan_badges.h"
 #include "core/ui_integration.h"
 #include "core/update_checker.h"
 #include "history/view/media/history_view_media_generic.h"
@@ -2601,15 +2602,24 @@ void Message::paintFromName(
 	const auto statusWidth = _fromNameStatus
 		? st::dialogsPremiumIcon.icon.width()
 		: 0;
+	const auto hasExterafan = from && Core::HasExterafanBadge(from);
+	const auto exterafanSize = std::max(12, st::msgNameFont->height - 2);
+	const auto exterafanGap = st::msgServiceFont->spacew;
+	const auto exterafanWidth = hasExterafan
+		? (exterafanGap + exterafanSize)
+		: 0;
 	const auto via = item->Get<HistoryMessageVia>();
 	const auto viaShown = via && !displayForwardedFrom() && via->width;
 	const auto viaSkipWidth = viaShown
 		? (via->width + st::msgServiceFont->spacew)
 		: 0;
+	const auto badgesTotal = ((statusWidth && availableWidth > statusWidth)
+		? statusWidth
+		: 0) + ((exterafanWidth && availableWidth > statusWidth + exterafanWidth)
+		? exterafanWidth
+		: 0);
 	const auto nameAvailableWidth = std::max(
-		((statusWidth && availableWidth > statusWidth)
-			? (availableWidth - statusWidth)
-			: availableWidth) - viaSkipWidth,
+		availableWidth - badgesTotal - viaSkipWidth,
 		0);
 	if (statusWidth && availableWidth > statusWidth) {
 		const auto x = availableLeft
@@ -2691,11 +2701,23 @@ void Message::paintFromName(
 				.elisionLines = 1,
 			});
 	}
+	if (exterafanWidth && availableWidth > statusWidth + exterafanWidth) {
+		const auto efX = availableLeft
+			+ nameWidth
+			+ ((statusWidth && availableWidth > statusWidth) ? statusWidth : 0)
+			+ exterafanGap;
+		const auto efY = trect.top()
+			+ (st::msgNameFont->height - exterafanSize) / 2;
+		Core::PaintExterafanBadge(
+			p,
+			QRect(efX, efY, exterafanSize, exterafanSize));
+	}
 	const auto skipWidth = nameWidth
 		+ (_fromNameStatus
 			? (st::dialogsPremiumIcon.icon.width()
 				+ st::msgServiceFont->spacew)
 			: 0)
+		+ exterafanWidth
 		+ st::msgServiceFont->spacew;
 	availableLeft += skipWidth;
 	availableWidth -= skipWidth;

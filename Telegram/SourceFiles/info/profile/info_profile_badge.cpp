@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/info_profile_badge.h"
 
+#include "core/exterafan_badges.h"
 #include "data/stickers/data_custom_emoji.h"
 #include "data/data_changes.h"
 #include "data/data_emoji_statuses.h"
@@ -78,13 +79,15 @@ void Badge::setContent(Content content) {
 	_content = content;
 	_emojiStatus = nullptr;
 	_view.destroy();
-	if (_content.badge == BadgeType::None) {
+	if (_content.badge == BadgeType::None && !_content.exterafan) {
 		_updated.fire({});
 		return;
 	}
 	_view.create(_parent);
 	_view->setAccessibleName([&] {
 		switch (_content.badge) {
+		case BadgeType::None:
+			return u"exterafan"_q;
 		case BadgeType::Verified:
 			return tr::lng_sr_verified_badge(tr::now);
 		case BadgeType::BotVerified:
@@ -105,6 +108,18 @@ void Badge::setContent(Content content) {
 	}());
 	_view->show();
 	switch (_content.badge) {
+	case BadgeType::None: {
+		const auto &style = st();
+		const auto efSize = std::min(
+			style.verified.width(),
+			style.verified.height());
+		_view->resize(efSize, efSize);
+		_view->paintRequest(
+		) | rpl::on_next([check = _view.data()] {
+			auto p = QPainter(check);
+			Core::PaintExterafanBadge(p, check->rect());
+		}, _view->lifetime());
+	} break;
 	case BadgeType::Verified:
 	case BadgeType::BotVerified:
 	case BadgeType::Premium: {
@@ -136,8 +151,17 @@ void Badge::setContent(Content content) {
 					_customStatusLoopsLimit);
 			}
 		}
-		const auto width = emoji + (icon ? icon->width() : 0);
-		const auto height = std::max(emoji, icon ? icon->height() : 0);
+		const auto baseWidth = emoji + (icon ? icon->width() : 0);
+		const auto baseHeight = std::max(emoji, icon ? icon->height() : 0);
+		const auto efSize = std::min(
+			style.verified.width(),
+			style.verified.height());
+		const auto efGap = std::max(2, efSize / 5);
+		const auto width = baseWidth
+			+ (_content.exterafan ? (efGap + efSize) : 0);
+		const auto height = _content.exterafan
+			? std::max(baseHeight, efSize)
+			: baseHeight;
 		_view->resize(width, height);
 		_view->paintRequest(
 		) | rpl::on_next([=, check = _view.data()]{
@@ -178,6 +202,16 @@ void Badge::setContent(Content content) {
 						iconForeground->paint(p, emoji, 0, check->width());
 					}
 				}
+			}
+			if (_content.exterafan) {
+				auto p = QPainter(check);
+				Core::PaintExterafanBadge(
+					p,
+					QRect(
+						baseWidth + efGap,
+						(check->height() - efSize) / 2,
+						efSize,
+						efSize));
 			}
 		}, _view->lifetime());
 	} break;
@@ -279,10 +313,19 @@ rpl::producer<Badge::Content> BadgeContentForPeer(not_null<PeerData*> peer) {
 	const auto statusOnlyForPremium = peer->isUser();
 	return rpl::combine(
 		BadgeValue(peer),
-		ShownEmojiStatusIdValue(peer)
-	) | rpl::map([=](BadgeType badge, EmojiStatusId emojiStatusId) {
+		ShownEmojiStatusIdValue(peer),
+		peer->session().changes().peerFlagsValue(
+			peer,
+			Data::PeerUpdate::Flag::About),
+		rpl::single(rpl::empty) | rpl::then(Core::ExterafanBadgesChanged())
+	) | rpl::map([=](
+			BadgeType badge,
+			EmojiStatusId emojiStatusId,
+			const auto &,
+			rpl::empty_value) {
+		const auto exterafan = Core::HasExterafanBadge(peer);
 		if (emojiStatusId.collectible && (badge == BadgeType::Verified)) {
-			return Badge::Content{ BadgeType::Premium, emojiStatusId };
+			return Badge::Content{ BadgeType::Premium, emojiStatusId, exterafan };
 		}
 		if (badge == BadgeType::Verified) {
 			badge = BadgeType::None;
@@ -292,7 +335,7 @@ rpl::producer<Badge::Content> BadgeContentForPeer(not_null<PeerData*> peer) {
 		} else if (emojiStatusId && badge == BadgeType::None) {
 			badge = BadgeType::Premium;
 		}
-		return Badge::Content{ badge, emojiStatusId };
+		return Badge::Content{ badge, emojiStatusId, exterafan };
 	});
 }
 

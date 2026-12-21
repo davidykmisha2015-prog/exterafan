@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/unread_badge.h"
 
+#include "core/exterafan_badges.h"
 #include "data/stickers/data_custom_emoji.h"
 #include "data/data_emoji_statuses.h"
 #include "data/data_peer.h"
@@ -305,6 +306,37 @@ int PeerBadge::drawGetWidth(QPainter &p, Descriptor &&descriptor) {
 		&& (!paintVerify || descriptor.bothVerifyAndStatus);
 	const auto paintStar = premiumStar && !paintVerify;
 
+	const auto hasExterafan = Core::HasExterafanBadge(peer);
+	const auto efSize = descriptor.verified
+		? std::min(descriptor.verified->width(), descriptor.verified->height())
+		: st::dialogsVerifiedIcon.width();
+	const auto efGap = st::dialogsScamSkip;
+	const auto origRect = descriptor.rectForName;
+	const auto origNameWidth = descriptor.nameWidth;
+	const auto efReserve = (hasExterafan && origRect.width() > efGap + efSize)
+		? (efGap + efSize)
+		: 0;
+	if (efReserve) {
+		descriptor.rectForName.setWidth(origRect.width() - efReserve);
+	}
+	const auto finish = [&](int existingWidth) -> int {
+		if (!efReserve) {
+			return existingWidth;
+		}
+		const auto gap = existingWidth ? efGap : (efGap / 2);
+		const auto addWidth = gap + efSize;
+		if (origRect.width() < existingWidth + addWidth) {
+			return existingWidth;
+		}
+		const auto x = origRect.x() + std::min(
+			origNameWidth + existingWidth + gap,
+			origRect.width() - efSize);
+		const auto y = origRect.y()
+			+ std::max(0, (origRect.height() - efSize) / 2);
+		Core::PaintExterafanBadge(p, QRect(x, y, efSize, efSize));
+		return existingWidth + addWidth;
+	};
+
 	auto result = 0;
 	if (paintEmoji) {
 		auto &rectForName = descriptor.rectForName;
@@ -314,7 +346,7 @@ int PeerBadge::drawGetWidth(QPainter &p, Descriptor &&descriptor) {
 		}
 		result += drawPremiumEmojiStatus(p, descriptor);
 		if (!paintVerify) {
-			return result;
+			return finish(result);
 		}
 		rectForName.setWidth(rectForName.width() + verifyWidth);
 		descriptor.nameWidth += result;
@@ -323,11 +355,11 @@ int PeerBadge::drawGetWidth(QPainter &p, Descriptor &&descriptor) {
 	}
 	if (paintVerify) {
 		result += drawVerifyCheck(p, descriptor);
-		return result;
+		return finish(result);
 	} else if (paintStar) {
-		return drawPremiumStar(p, descriptor);
+		return finish(drawPremiumStar(p, descriptor));
 	}
-	return 0;
+	return finish(0);
 }
 
 int PeerBadge::drawTextBadge(

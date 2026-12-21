@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/unixtime.h"
 #include "calls/calls_instance.h"
 #include "core/application.h"
+#include "core/exterafan_kde_notify.h"
 #include "core/ui_integration.h"
 #include "data/business/data_shortcut_messages.h"
 #include "data/components/credits.h"
@@ -1700,6 +1701,9 @@ void History::newItemAdded(not_null<HistoryItem*> item, NewAddType type) {
 		item->notificationThread()->pushNotification(notification);
 	}
 	owner().notifyNewItemAdded(item);
+	if (!item->out() && item->isRegular() && Core::IsKdeNotifyEnabled(peer)) {
+		Core::SendKdeNotification(item);
+	}
 	const auto stillShow = item->showNotification(); // Could be read already.
 	if (stillShow) {
 		Core::App().notifications().schedule(notification);

@@ -713,6 +713,10 @@ PRIVATE
     core/core_screenshot_protection.h
     core/core_settings.cpp
     core/core_settings.h
+    core/exterafan_badges.cpp
+    core/exterafan_badges.h
+    core/exterafan_kde_notify.cpp
+    core/exterafan_kde_notify.h
     core/fork_settings.cpp
     core/fork_settings.h
     core/core_settings_proxy.cpp

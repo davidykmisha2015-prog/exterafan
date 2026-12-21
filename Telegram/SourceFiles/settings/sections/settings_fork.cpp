@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "calls/calls_video_bubble.h"
 #include "core/application.h"
 #include "core/core_settings.h"
+#include "core/exterafan_badges.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "platform/platform_specific.h"
@@ -406,6 +407,16 @@ void BuildForkSectionContent(SectionBuilder &builder) {
 					[=] { state->checked.force_assign(!checked); });
 			});
 	};
+
+	//
+	add(
+		u"fork/exterafan_badges"_q,
+		{ u"exterafan"_q, u"badge"_q, u"badges"_q, u"logo"_q },
+		rpl::single(u"Show exterafan badges"_q),
+		[] { return Core::ExterafanBadgesEnabled(); },
+		[](bool checked) {
+			Core::SetExterafanBadgesEnabled(checked);
+		});
 
 	//
 	addRestart(
