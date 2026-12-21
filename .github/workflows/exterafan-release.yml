@@ -1,0 +1,489 @@
+name: exterafan Release Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version label (e.g. v0.2.0)'
+        required: false
+        default: 'v0.2.0'
+        type: string
+      build_linux:
+        description: 'Build Linux (x86_64)'
+        required: false
+        default: true
+        type: boolean
+      build_windows:
+        description: 'Build Windows (x64)'
+        required: false
+        default: true
+        type: boolean
+      build_macos:
+        description: 'Build macOS (arm64)'
+        required: false
+        default: true
+        type: boolean
+      publish_release:
+        description: 'Publish artifacts to GitHub Release'
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    name: Linux (x86_64)
+    if: github.event_name == 'push' || inputs.build_linux == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Check Telegram API secrets
+        env:
+          TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+        run: |
+          if [ -z "$TDESKTOP_API_ID" ] || [ -z "$TDESKTOP_API_HASH" ]; then
+            echo "::error::Missing TDESKTOP_API_ID or TDESKTOP_API_HASH repository secrets. Add them in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Resolve version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            VER="${GITHUB_REF#refs/tags/}"
+          else
+            VER="${{ inputs.version || 'v0.2.0' }}"
+          fi
+          echo "VERSION=${VER#v}" >> "$GITHUB_ENV"
+          echo "TAG=${VER}" >> "$GITHUB_ENV"
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Linux build image (centos_env + Boost.Regex)
+        uses: docker/build-push-action@v6
+        with:
+          context: .github/docker
+          file: .github/docker/Dockerfile.boostfix
+          load: true
+          tags: exterafan-env:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: linux-ccache-${{ github.sha }}
+          restore-keys: |
+            linux-ccache-
+
+      - name: Build exterafan (MinSizeRel)
+        env:
+          TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+        run: |
+          mkdir -p "${{ runner.temp }}/ccache"
+          docker run --rm \
+            -u "$(id -u):$(id -g)" \
+            -e CONFIG=MinSizeRel \
+            -e CCACHE_DIR=/ccache \
+            -e TDESKTOP_API_ID="$TDESKTOP_API_ID" \
+            -e TDESKTOP_API_HASH="$TDESKTOP_API_HASH" \
+            -v "$PWD:/usr/src/tdesktop" \
+            -v "${{ runner.temp }}/ccache:/ccache" \
+            exterafan-env:latest \
+            bash -c '
+              /usr/src/tdesktop/Telegram/build/docker/centos_env/build.sh \
+                -D "TDESKTOP_API_ID=$TDESKTOP_API_ID" \
+                -D "TDESKTOP_API_HASH=$TDESKTOP_API_HASH" \
+                -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON \
+                -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
+                -D DESKTOP_APP_ENABLE_LTO=OFF
+            '
+
+      - name: Package Linux release archive
+        run: |
+          PKG="exterafan-${VERSION}-linux-x86_64"
+          STAGE="${RUNNER_TEMP}/${PKG}"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE/icons" dist
+
+          cp out/MinSizeRel/exterafan "$STAGE/exterafan"
+          strip --strip-unneeded "$STAGE/exterafan"
+          chmod 755 "$STAGE/exterafan"
+
+          cp Telegram/Resources/art/exterafan/logo_256_no_margin.png "$STAGE/icons/io.github.exterafan.tdesktop.png"
+          cp Telegram/Resources/icons/tray_monochrome.svg "$STAGE/icons/io.github.exterafan.tdesktop-symbolic.svg"
+          cp Telegram/Resources/icons/tray_monochrome_attention.svg "$STAGE/icons/io.github.exterafan.tdesktop-attention-symbolic.svg"
+          cp Telegram/Resources/icons/tray_monochrome_mute.svg "$STAGE/icons/io.github.exterafan.tdesktop-mute-symbolic.svg"
+          cp LICENSE "$STAGE/LICENSE"
+          cp README.md "$STAGE/README.md"
+
+          cat > "$STAGE/install.sh" <<'EOF'
+          #!/bin/bash
+          set -euo pipefail
+          DIR="$(cd "$(dirname "$0")" && pwd)"
+          INSTALL_DIR="$HOME/.local/share/exterafan"
+          BIN="$INSTALL_DIR/exterafan"
+          LINK="$HOME/.local/bin/exterafan"
+          APPS="$HOME/.local/share/applications"
+          ICONS="$HOME/.local/share/icons/hicolor"
+          SERVICES="$HOME/.local/share/dbus-1/services"
+
+          mkdir -p "$INSTALL_DIR" "$HOME/.local/bin" "$APPS" "$ICONS/256x256/apps" "$ICONS/symbolic/apps" "$SERVICES"
+          install -m 755 "$DIR/exterafan" "$BIN"
+          ln -sfn "$BIN" "$LINK"
+
+          cp "$DIR/icons/io.github.exterafan.tdesktop.png" "$ICONS/256x256/apps/io.github.exterafan.tdesktop.png"
+          cp "$DIR/icons/io.github.exterafan.tdesktop-symbolic.svg" "$ICONS/symbolic/apps/io.github.exterafan.tdesktop-symbolic.svg"
+          cp "$DIR/icons/io.github.exterafan.tdesktop-attention-symbolic.svg" "$ICONS/symbolic/apps/io.github.exterafan.tdesktop-attention-symbolic.svg"
+          cp "$DIR/icons/io.github.exterafan.tdesktop-mute-symbolic.svg" "$ICONS/symbolic/apps/io.github.exterafan.tdesktop-mute-symbolic.svg"
+
+          cat > "$APPS/io.github.exterafan.tdesktop.desktop" <<DESK
+          [Desktop Entry]
+          Name=exterafan
+          Comment=Unofficial Telegram client for fun
+          TryExec=$LINK
+          Exec="$LINK" -- %U
+          Icon=io.github.exterafan.tdesktop
+          Terminal=false
+          StartupWMClass=exterafanDesktop
+          Type=Application
+          Categories=Chat;Network;InstantMessaging;Qt;
+          MimeType=x-scheme-handler/tg;x-scheme-handler/tonsite;x-scheme-handler/ton;
+          Keywords=tg;chat;im;messaging;messenger;sms;tdesktop;exterafan;
+          Actions=quit;
+          DBusActivatable=true
+          SingleMainWindow=true
+          X-GNOME-UsesNotifications=true
+          X-GNOME-SingleWindow=true
+
+          [Desktop Action quit]
+          Exec="$LINK" -quit
+          Name=Quit exterafan
+          Icon=application-exit
+          DESK
+          chmod +x "$APPS/io.github.exterafan.tdesktop.desktop"
+
+          cat > "$SERVICES/io.github.exterafan.tdesktop.service" <<SVC
+          [D-BUS Service]
+          Name=io.github.exterafan.tdesktop
+          Exec=$LINK
+          SVC
+
+          update-desktop-database "$APPS" >/dev/null 2>&1 || true
+          gtk-update-icon-cache -f -t "$ICONS" >/dev/null 2>&1 || true
+          if command -v kbuildsycoca6 >/dev/null 2>&1; then
+            kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+          fi
+          echo "Installed exterafan -> $BIN"
+          EOF
+          chmod 755 "$STAGE/install.sh"
+
+          tar -C "$RUNNER_TEMP" -cf - "$PKG" | xz -T0 -6 > "dist/${PKG}.tar.xz"
+          ls -lh dist/
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: exterafan-linux
+          path: dist/*.tar.xz
+
+  windows:
+    name: Windows (x64)
+    if: github.event_name == 'push' || inputs.build_windows == true
+    runs-on: windows-latest
+    timeout-minutes: 350
+
+    defaults:
+      run:
+        shell: cmd
+
+    steps:
+      - name: Check Telegram API secrets
+        shell: bash
+        env:
+          TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+        run: |
+          if [ -z "$TDESKTOP_API_ID" ] || [ -z "$TDESKTOP_API_HASH" ]; then
+            echo "::error::Missing TDESKTOP_API_ID or TDESKTOP_API_HASH repository secrets. Add them in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Resolve version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            VER="${GITHUB_REF#refs/tags/}"
+          else
+            VER="${{ inputs.version || 'v0.2.0' }}"
+          fi
+          echo "VERSION=${VER#v}" >> "$GITHUB_ENV"
+
+      - name: Clean up preinstalled software
+        shell: pwsh
+        run: |
+          Get-Service docker -ErrorAction SilentlyContinue | Stop-Service -ErrorAction SilentlyContinue
+          wsl --shutdown 2> $null
+          Remove-Item "C:\Android\android-sdk", "C:\Program Files\dotnet", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "$env:LOCALAPPDATA\Docker", "C:\ProgramData\DockerDesktop", "C:\Program Files\PostgreSQL", "C:\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "C:\ghcup", "C:\cabal", "C:\Program Files\LLVM", "C:\vcpkg", "C:\tools\kotlinc", "C:\tools\php", "C:\tools\Apache24", "C:\tools\nginx-*", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\Program Files (x86)\R", "C:\rtools*", "C:\Program Files\Google\Chrome*", "C:\Program Files (x86)\Google\Chrome*", "C:\Program Files\Mozilla Firefox*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
+          Get-ChildItem "C:\ProgramData\Microsoft\VisualStudio\Packages" -Exclude _Instances -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_*, C:\hostedtoolcache\windows\NuGet* -Recurse -Force -ErrorAction SilentlyContinue
+          exit 0
+
+      - name: Prepare directories
+        run: |
+          mkdir %userprofile%\TBuild\Libraries
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          path: ${{ env.TBUILD }}\exterafan
+
+      - name: Setup SDK and cache keys
+        shell: bash
+        run: |
+          DOCPATH="$TBUILD/exterafan/docs/building-win.md"
+          SDK="$(grep "SDK version" "$DOCPATH" | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
+          echo "SDK=$SDK" >> "$GITHUB_ENV"
+          echo "$(sha256sum "$TBUILD/exterafan/Telegram/build/prepare/prepare.py" | awk '{ print $1 }')" > CACHE_KEY.txt
+          echo "$SDK" >> CACHE_KEY.txt
+          echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }')" >> "$GITHUB_ENV"
+          git config --global user.email "ci@exterafan.local"
+          git config --global user.name "exterafan-ci"
+
+      - name: Native Tools Command Prompt (x64)
+        uses: Eden-CI/msvc-dev-cmd@master
+        with:
+          arch: x64
+          sdk: ${{ env.SDK }}
+          toolset: '14.44'
+
+      - name: NuGet sources
+        run: |
+          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
+          nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
+
+      - name: ThirdParty cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: win-x64-third-party-${{ env.CACHE_KEY }}
+          restore-keys: win-x64-third-party-
+
+      - name: Libraries cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.LibrariesPath }}\*
+            !${{ env.LibrariesPath }}\cache_keys
+            !${{ env.LibrariesPath }}\[qQ]t[_-]*
+            ${{ env.LibrariesPath }}\cache_keys\*
+            !${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          key: win-x64-libs-rel-${{ env.CACHE_KEY }}
+          restore-keys: win-x64-libs-rel-
+
+      - name: Qt cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.LibrariesPath }}\[qQ]t[_-]*
+            ${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          key: win-x64-qt-rel-${{ env.CACHE_KEY }}
+          restore-keys: win-x64-qt-rel-
+
+      - name: Prepare Windows libraries
+        timeout-minutes: 270
+        run: |
+          set CARGO_INCREMENTAL=0
+          %TBUILD%\exterafan\Telegram\build\prepare\win.bat silent
+
+      - name: Prune intermediate library build files
+        if: always()
+        shell: bash
+        run: bash "$TBUILD/exterafan/Telegram/build/libraries_prune.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/qt6_windows7/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*'
+
+      - name: Build exterafan (Release x64)
+        env:
+          TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+        run: |
+          cd %TBUILD%\exterafan\Telegram
+          call configure.bat ^
+            x64 ^
+            -D TDESKTOP_API_ID=%TDESKTOP_API_ID% ^
+            -D TDESKTOP_API_HASH=%TDESKTOP_API_HASH% ^
+            -D CMAKE_CONFIGURATION_TYPES=Release ^
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON ^
+            -D DESKTOP_APP_ENABLE_LTO=OFF
+          cmake --build ..\out --config Release --parallel
+
+      - name: Package Windows portable zip
+        shell: pwsh
+        run: |
+          $release = "$env:TBUILD\exterafan\out\Release"
+          $pkg = "exterafan-$env:VERSION-win64-portable"
+          $stage = Join-Path $env:RUNNER_TEMP $pkg
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+
+          Copy-Item -LiteralPath (Join-Path $release "Telegram.exe") -Destination (Join-Path $stage "exterafan.exe")
+          if (Test-Path (Join-Path $release "modules")) {
+            Copy-Item -LiteralPath (Join-Path $release "modules") -Destination (Join-Path $stage "modules") -Recurse
+          }
+          Copy-Item -LiteralPath "$env:TBUILD\exterafan\LICENSE" -Destination $stage
+          Copy-Item -LiteralPath "$env:TBUILD\exterafan\README.md" -Destination $stage
+
+          Compress-Archive -Path $stage -DestinationPath "dist\$pkg.zip" -CompressionLevel Optimal
+          Get-ChildItem dist
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: exterafan-windows
+          path: dist/*.zip
+
+  macos:
+    name: macOS (arm64)
+    if: github.event_name == 'push' || inputs.build_macos == true
+    runs-on: macos-latest
+    timeout-minutes: 350
+
+    steps:
+      - name: Check Telegram API secrets
+        env:
+          TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+        run: |
+          if [ -z "$TDESKTOP_API_ID" ] || [ -z "$TDESKTOP_API_HASH" ]; then
+            echo "::error::Missing TDESKTOP_API_ID or TDESKTOP_API_HASH repository secrets. Add them in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Resolve version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            VER="${GITHUB_REF#refs/tags/}"
+          else
+            VER="${{ inputs.version || 'v0.2.0' }}"
+          fi
+          echo "VERSION=${VER#v}" >> "$GITHUB_ENV"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          path: exterafan
+
+      - name: Install build tools
+        run: |
+          sudo chown -R "$(whoami):admin" /usr/local/share || true
+          brew update
+          brew install automake libtool meson nasm ninja pkg-config
+          sudo mdutil -a -i off || true
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Libraries cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            Libraries
+            ThirdParty
+          key: macos-arm64-libs-rel-${{ hashFiles('exterafan/Telegram/build/prepare/prepare.py') }}
+          restore-keys: macos-arm64-libs-rel-
+
+      - name: Prepare macOS libraries
+        timeout-minutes: 270
+        run: ./exterafan/Telegram/build/prepare/mac.sh silent
+
+      - name: Prune intermediate library build files
+        if: always()
+        run: bash exterafan/Telegram/build/libraries_prune.sh Libraries local -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -perm +111
+
+      - name: Build exterafan (Release macOS)
+        env:
+          TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+        run: |
+          cd exterafan/Telegram
+          ./configure.sh \
+            -D CMAKE_CONFIGURATION_TYPES=Release \
+            -D CMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
+            -D TDESKTOP_API_ID="$TDESKTOP_API_ID" \
+            -D TDESKTOP_API_HASH="$TDESKTOP_API_HASH" \
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON \
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
+            -D DESKTOP_APP_ENABLE_LTO=OFF
+          cmake --build ../out --config Release --parallel
+
+      - name: Package macOS zip
+        run: |
+          mkdir -p dist
+          APP_PATH="exterafan/out/Release/exterafan.app"
+          if [ ! -d "$APP_PATH" ]; then
+            APP_PATH="exterafan/out/Release/Telegram.app"
+          fi
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "dist/exterafan-${VERSION}-macos-arm64.zip"
+          ls -lh dist/
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: exterafan-macos
+          path: dist/*.zip
+
+  release:
+    name: Publish GitHub Release
+    needs: [linux, windows, macos]
+    if: always() && (startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Verify artifacts and create SHA256SUMS
+        run: |
+          ls -lh artifacts/
+          if [ -z "$(ls -A artifacts/)" ]; then
+            echo "::error::No build artifacts were produced."
+            exit 1
+          fi
+          (cd artifacts && sha256sum * > SHA256SUMS.txt)
+          cat artifacts/SHA256SUMS.txt
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.version || 'v0.2.0' }}
+          generate_release_notes: true
+          files: artifacts/*

@@ -146,17 +146,26 @@ std::vector<float> IdentifyLanguage(
 	return failed ? std::vector<float>() : result;
 }
 
+template <typename Fn, typename ...Args>
+auto CallTinyAsrSessionNew(Fn fn, Args &&...args) {
+	if constexpr (requires { fn(std::forward<Args>(args)..., 0); }) {
+		return fn(std::forward<Args>(args)..., 0);
+	} else {
+		return fn(std::forward<Args>(args)...);
+	}
+}
+
 RecognitionSession::RecognitionSession(
 	std::shared_ptr<const tinyasr_models> models,
 	const QByteArray &codes)
 : _models(std::move(models)) {
-	_session = tinyasr_session_new(
+	_session = CallTinyAsrSessionNew(
+		tinyasr_session_new,
 		_models.get(),
 		codes.constData(),
 		nullptr,
 		nullptr,
-		Beam(),
-		0);
+		Beam());
 }
 
 RecognitionSession::~RecognitionSession() {
