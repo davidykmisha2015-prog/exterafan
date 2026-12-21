@@ -90,10 +90,10 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Restore ccache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/ccache
-          key: linux-ccache-${{ github.sha }}
+          key: linux-ccache-${{ github.sha }}-${{ github.run_id }}
           restore-keys: |
             linux-ccache-
 
@@ -120,6 +120,13 @@ jobs:
                 -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
                 -D DESKTOP_APP_ENABLE_LTO=OFF
             '
+
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: linux-ccache-${{ github.sha }}-${{ github.run_id }}
 
       - name: Package Linux release archive
         run: |
@@ -252,10 +259,22 @@ jobs:
           Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_*, C:\hostedtoolcache\windows\NuGet* -Recurse -Force -ErrorAction SilentlyContinue
           exit 0
 
+      - name: Extend pagefile
+        uses: al-cheb/configure-pagefile-action@v1.3
+        with:
+          minimum-size: 16GB
+          maximum-size: 32GB
+          disk-root: 'C:'
+
       - name: Prepare directories
         run: |
-          mkdir %userprofile%\TBuild\Libraries
-          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          if exist D:\ (
+            mkdir D:\TBuild\Libraries
+            mklink /d %GITHUB_WORKSPACE%\TBuild D:\TBuild
+          ) else (
+            mkdir %userprofile%\TBuild\Libraries
+            mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          )
           echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
           echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
 
@@ -271,6 +290,7 @@ jobs:
           DOCPATH="$TBUILD/exterafan/docs/building-win.md"
           SDK="$(grep "SDK version" "$DOCPATH" | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
           echo "SDK=$SDK" >> "$GITHUB_ENV"
+          sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake || true
           echo "$(sha256sum "$TBUILD/exterafan/Telegram/build/prepare/prepare.py" | awk '{ print $1 }')" > CACHE_KEY.txt
           echo "$SDK" >> CACHE_KEY.txt
           echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }')" >> "$GITHUB_ENV"
@@ -289,15 +309,17 @@ jobs:
           nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
           nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
 
-      - name: ThirdParty cache
-        uses: actions/cache@v4
+      - name: Restore ThirdParty cache
+        uses: actions/cache/restore@v4
         with:
           path: ${{ env.TBUILD }}\ThirdParty
-          key: win-x64-third-party-${{ env.CACHE_KEY }}
-          restore-keys: win-x64-third-party-
+          key: win-x64-third-party-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: |
+            win-x64-third-party-${{ env.CACHE_KEY }}-
+            win-x64-third-party-
 
-      - name: Libraries cache
-        uses: actions/cache@v4
+      - name: Restore Libraries cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ${{ env.LibrariesPath }}\*
@@ -305,33 +327,90 @@ jobs:
             !${{ env.LibrariesPath }}\[qQ]t[_-]*
             ${{ env.LibrariesPath }}\cache_keys\*
             !${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
-          key: win-x64-libs-rel-${{ env.CACHE_KEY }}
-          restore-keys: win-x64-libs-rel-
+          key: win-x64-libs-rel-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: |
+            win-x64-libs-rel-${{ env.CACHE_KEY }}-
+            win-x64-libs-rel-
 
-      - name: Qt cache
-        uses: actions/cache@v4
+      - name: Restore Qt cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ${{ env.LibrariesPath }}\[qQ]t[_-]*
             ${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
-          key: win-x64-qt-rel-${{ env.CACHE_KEY }}
-          restore-keys: win-x64-qt-rel-
+          key: win-x64-qt-rel-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: |
+            win-x64-qt-rel-${{ env.CACHE_KEY }}-
+            win-x64-qt-rel-
+
+      - name: Heal stale cache keys
+        shell: bash
+        run: |
+          [ -d "$LibrariesPath" ] || exit 0
+          drop() {
+            rm -f "$LibrariesPath/cache_keys/$1"
+            echo "$2, dropped $1 cache key"
+          }
+          [ -f "$LibrariesPath/yy_thunks/objs/x64/YY_Thunks_for_Win7.lib" ] || drop yy_thunks "YY-Thunks missing"
+          [ -f "$LibrariesPath/tg_angle/out/Release/tg_angle.lib" ] || drop tg_angle "ANGLE missing"
+          [ -f "$LibrariesPath/nv-codec-headers/Makefile" ] || drop nv-codec-headers "nv-codec-headers Makefile missing"
+          for manifest in tlottie/Cargo.toml wallet-engine/bindgen/cpp/bindgen/Cargo.toml \
+                          tinyasr/Cargo.toml tinylid/Cargo.toml tmath/ffi/Cargo.toml tmarkdown/ffi/Cargo.toml; do
+            [ -f "$LibrariesPath/$manifest" ] || drop "${manifest%%/*}" "$manifest missing"
+          done
+          if [ -z "$(ls -A "$LibrariesPath/local/lib/pkgconfig" 2>/dev/null)" ]; then
+            for lib in dav1d openh264 opus libvpx; do
+              drop "$lib" "pkg-config files missing"
+            done
+          fi
 
       - name: Prepare Windows libraries
         timeout-minutes: 270
         run: |
           set CARGO_INCREMENTAL=0
+          set SKIP_DUMPSYMS=1
           %TBUILD%\exterafan\Telegram\build\prepare\win.bat silent
 
       - name: Prune intermediate library build files
         if: always()
         shell: bash
-        run: bash "$TBUILD/exterafan/Telegram/build/libraries_prune.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/qt6_windows7/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*'
+        run: |
+          [ -d "$LibrariesPath" ] || exit 0
+          bash "$TBUILD/exterafan/Telegram/build/libraries_prune.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/qt6_windows7/*' -o -path '*/yy_thunks/*' -o -path '*/nv-codec-headers/*' -o -path '*/gas-preprocessor/*' -o -path '*/src/wallet_engine/*' || true
+
+      - name: Save ThirdParty cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: win-x64-third-party-${{ env.CACHE_KEY }}-${{ github.run_id }}
+
+      - name: Save Libraries cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.LibrariesPath }}\*
+            !${{ env.LibrariesPath }}\cache_keys
+            !${{ env.LibrariesPath }}\[qQ]t[_-]*
+            ${{ env.LibrariesPath }}\cache_keys\*
+            !${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          key: win-x64-libs-rel-${{ env.CACHE_KEY }}-${{ github.run_id }}
+
+      - name: Save Qt cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.LibrariesPath }}\[qQ]t[_-]*
+            ${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          key: win-x64-qt-rel-${{ env.CACHE_KEY }}-${{ github.run_id }}
 
       - name: Build exterafan (Release x64)
         env:
           TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
           TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+          _CL_: /MP2
         run: |
           cd %TBUILD%\exterafan\Telegram
           call configure.bat ^
@@ -339,10 +418,11 @@ jobs:
             -D TDESKTOP_API_ID=%TDESKTOP_API_ID% ^
             -D TDESKTOP_API_HASH=%TDESKTOP_API_HASH% ^
             -D CMAKE_CONFIGURATION_TYPES=Release ^
+            -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON ^
             -D DESKTOP_APP_ENABLE_LTO=OFF
-          cmake --build ..\out --config Release --parallel
+          cmake --build ..\out --config Release --target Telegram --parallel 2
 
       - name: Package Windows portable zip
         shell: pwsh
@@ -408,15 +488,18 @@ jobs:
           brew install automake libtool meson nasm ninja pkg-config
           sudo mdutil -a -i off || true
           sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          sudo sed -i '' '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/ -g//' /opt/homebrew/share/cmake/Modules/Compiler/GNU.cmake || true
 
-      - name: Libraries cache
-        uses: actions/cache@v4
+      - name: Restore Libraries cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             Libraries
             ThirdParty
-          key: macos-arm64-libs-rel-${{ hashFiles('exterafan/Telegram/build/prepare/prepare.py') }}
-          restore-keys: macos-arm64-libs-rel-
+          key: macos-arm64-libs-rel-${{ hashFiles('exterafan/Telegram/build/prepare/prepare.py') }}-${{ github.run_id }}
+          restore-keys: |
+            macos-arm64-libs-rel-${{ hashFiles('exterafan/Telegram/build/prepare/prepare.py') }}-
+            macos-arm64-libs-rel-
 
       - name: Prepare macOS libraries
         timeout-minutes: 270
@@ -424,7 +507,18 @@ jobs:
 
       - name: Prune intermediate library build files
         if: always()
-        run: bash exterafan/Telegram/build/libraries_prune.sh Libraries local -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -perm +111
+        run: |
+          [ -d Libraries ] || exit 0
+          bash exterafan/Telegram/build/libraries_prune.sh Libraries local -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -perm +111 || true
+
+      - name: Save Libraries cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            Libraries
+            ThirdParty
+          key: macos-arm64-libs-rel-${{ hashFiles('exterafan/Telegram/build/prepare/prepare.py') }}-${{ github.run_id }}
 
       - name: Build exterafan (Release macOS)
         env:
