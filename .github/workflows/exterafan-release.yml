@@ -211,7 +211,7 @@ jobs:
           ls -lh dist/
 
       - name: Upload Linux artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: exterafan-linux
           path: dist/*.tar.xz
@@ -444,7 +444,7 @@ jobs:
           Get-ChildItem dist
 
       - name: Upload Windows artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: exterafan-windows
           path: dist/*.zip
@@ -547,7 +547,7 @@ jobs:
           ls -lh dist/
 
       - name: Upload macOS artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: exterafan-macos
           path: dist/*.zip
